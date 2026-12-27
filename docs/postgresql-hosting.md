@@ -4,7 +4,7 @@ Prices checked on 2026-12-27. They are in US dollars before tax. AWS prices are 
 
 ## Recommendation
 
-**Start on Neon, and move from its Free plan to its pay-as-you-go Launch plan when the database outgrows Free.** If the database turns out to be larger than about 50 GB, or is busy most of the day, use Amazon RDS for PostgreSQL instead.
+**Use Neon's Free plan.** The source database uses 444 MB, which fits under the plan's 1 GB limit. Move to Neon's pay-as-you-go Launch plan if the database outgrows 1 GB or the website keeps it active most of the day.
 
 - **Cost:** Free costs nothing for up to 1 GB. Launch has no monthly minimum. A 5 GB database active 100 hours a month costs about $4.40.
 - **Fit with the website:** Cloudflare documents connecting Neon to Pages through Hyperdrive, its connection pooler, which is also free up to 100,000 queries a day.
@@ -12,7 +12,7 @@ Prices checked on 2026-12-27. They are in US dollars before tax. AWS prices are 
 
 Nothing needs to be bought or created yet. Development and testing stay on the local Docker container.
 
-**What would change this:** the database size and the hours it is active, neither of which is known yet. See [Effect of database size](#effect-of-database-size).
+**What would change this:** website traffic, which is not known yet. If the website keeps the database active around the clock, Amazon RDS costs slightly less than Neon Launch. See [Effect of database size](#effect-of-database-size).
 
 ## Options compared
 
@@ -41,6 +41,8 @@ The RDS figure is $11.68 for the instance, $2.30 for 20 GB of storage and $3.65 
 - **Lightsail** is a reasonable fixed price, but its newest PostgreSQL version is older than on Neon or RDS.
 
 ## Effect of database size
+
+The source database was measured on 2026-12-27 at 444 MB used. One backup table accounts for 371 MB of that, so leaving it out would bring the database down to about 73 MB. The size in PostgreSQL may differ. The only activity visible in the source, in statistics going back to 2026-12-22, looks like one nightly load.
 
 Estimated monthly cost:
 
@@ -80,6 +82,7 @@ Hosting the live database on a home PC is also possible, using [Cloudflare Tunne
 
 ## Not yet checked
 
-- The size and activity of the source database, which decide between Neon and RDS.
+- The database's size once loaded into PostgreSQL, and how fast it grows.
+- How many hours a day the website will keep the database active.
 - Whether Hyperdrive's open connections stop Neon from going idle. Test this before relying on the 100-hour estimates.
 - Prices outside US East.
