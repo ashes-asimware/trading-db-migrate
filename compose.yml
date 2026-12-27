@@ -1,0 +1,73 @@
+# Two separate PostgreSQL servers with separate storage, ports and passwords.
+#   preprod: all write tests go here. Starts by default.
+#   prod:    the final live database. Starts only when named.
+name: trading-db
+
+x-postgres: &postgres
+  # Pinned on purpose. See docs/postgres-setup.md for minor and major upgrades.
+  image: postgres:18.7-trixie
+  restart: unless-stopped
+  shm_size: 256mb
+  # Host-level tuning only. Settings the apps rely on live in the database
+  # itself (db/sql/setup.sql), so they move with it to a cloud host.
+  command:
+    - postgres
+    - -c
+    - shared_buffers=512MB
+    - -c
+    - effective_cache_size=1536MB
+    - -c
+    - maintenance_work_mem=256MB
+    - -c
+    - max_wal_size=4GB
+    - -c
+    - random_page_cost=1.1
+    - -c
+    - shared_preload_libraries=pg_stat_statements
+  healthcheck:
+    # TCP, not the socket: the image's first-run server only uses the socket,
+    # so this reports healthy only after the init scripts have finished.
+    test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 60s
+
+services:
+  preprod:
+    <<: *postgres
+    ports:
+      - "127.0.0.1:${PREPROD_PORT:-5432}:5432"
+    environment:
+      TRADING_ENVIRONMENT: preprod
+      POSTGRES_PASSWORD: ${PREPROD_ADMIN_PASSWORD:?run scripts/setup.ps1 first}
+      TRADING_OWNER_PASSWORD: ${PREPROD_OWNER_PASSWORD:?run scripts/setup.ps1 first}
+      TRADING_APP_PASSWORD: ${PREPROD_APP_PASSWORD:?run scripts/setup.ps1 first}
+      TRADING_READONLY_PASSWORD: ${PREPROD_READONLY_PASSWORD:?run scripts/setup.ps1 first}
+    volumes:
+      # PostgreSQL 18+ images store data under this path, not .../data.
+      - preprod_data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/sql:/db/sql:ro
+      - ./backups:/backups
+
+  prod:
+    <<: *postgres
+    profiles: [prod]
+    ports:
+      - "127.0.0.1:${PROD_PORT:-5434}:5432"
+    environment:
+      TRADING_ENVIRONMENT: prod
+      POSTGRES_PASSWORD: ${PROD_ADMIN_PASSWORD:?run scripts/setup.ps1 first}
+      TRADING_OWNER_PASSWORD: ${PROD_OWNER_PASSWORD:?run scripts/setup.ps1 first}
+      TRADING_APP_PASSWORD: ${PROD_APP_PASSWORD:?run scripts/setup.ps1 first}
+      TRADING_READONLY_PASSWORD: ${PROD_READONLY_PASSWORD:?run scripts/setup.ps1 first}
+    volumes:
+      - prod_data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/sql:/db/sql:ro
+      - ./backups:/backups
+
+volumes:
+  preprod_data:
+  prod_data:

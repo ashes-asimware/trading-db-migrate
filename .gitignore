@@ -1,0 +1,10 @@
+# Passwords
+.env
+
+# Table data never goes in this repo: dumps, backups and exports
+backups/*
+!backups/.gitkeep
+*.dump
+*.backup
+*.bak
+*.bacpac
